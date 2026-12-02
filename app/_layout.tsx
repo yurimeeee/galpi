@@ -21,6 +21,7 @@ import { ReadingTimerWidget } from '../components/galpi/reading-timer-widget';
 import { UndoSnackbar } from '../components/galpi/undo-snackbar';
 import { getAnalyticsIfSupported } from '../lib/analytics';
 import { useAuthSync } from '../lib/use-auth-sync';
+import { useWidgetSync } from '../lib/use-widget-sync';
 import { useOnThisDayReminder } from '../lib/use-on-this-day-reminder';
 import { useStreakRiskReminder } from '../lib/use-streak-risk-reminder';
 import { useReadingTimerAutoAdvance } from '../lib/use-reading-timer-auto-advance';
@@ -54,6 +55,8 @@ export default function RootLayout() {
   // Drives the reading timer's phase transitions independent of whichever
   // screen is mounted — see lib/use-reading-timer-auto-advance.ts.
   useReadingTimerAutoAdvance();
+  // Pushes today's minutes/streak/current book to the iOS home-screen widget.
+  useWidgetSync(authResolved);
 
   // Native loads the five Noto Sans KR weights from the bundle; on web FONTS is
   // empty (lib/fonts.web.ts) so this resolves immediately and the Google Fonts

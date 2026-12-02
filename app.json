@@ -82,6 +82,21 @@
             "enableSceneSupport": true
           }
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "ReadingWidget",
+              "displayName": "오늘의 독서",
+              "description": "오늘 읽은 시간과 연속 기록, 읽고 있는 책을 보여줘요.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              }
+            }
+          ]
+        }
       ]
     ]
   }
