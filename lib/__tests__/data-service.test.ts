@@ -8,6 +8,8 @@ import {
   addBookDoc,
   addSentenceDoc,
   deleteBookDoc,
+  deleteOrphanSentencesDoc,
+  findOrphanSentences,
   deleteSentenceDoc,
   importBackupData,
   parseBackupPayload,
@@ -204,5 +206,23 @@ describe('backup import', () => {
     expect(() => parseBackupPayload('nope')).toThrow('올바른 백업 데이터가 아니에요');
     expect(() => parseBackupPayload('{"version":2,"books":[],"sentences":[]}')).toThrow('올바른 갈피 백업 데이터가 아니에요');
     expect(parseBackupPayload('{"version":1,"exportedAt":"","books":[],"sentences":[]}').books).toEqual([]);
+  });
+});
+
+describe('orphan 갈피 cleanup', () => {
+  it('finds 갈피 whose book is gone and deletes only those, without touching any book', async () => {
+    seedBook('b1', { galpiCount: 1 });
+    const kept: Sentence = { id: 's1', bookId: 'b1', page: 1, quote: 'a', type: 'text', date: '2026.01.01' };
+    const orphan: Sentence = { id: 's2', bookId: 'gone', page: 2, quote: 'b', type: 'text', date: '2026.01.01' };
+    store.set(`${SENTENCES}/s1`, { ...kept });
+    store.set(`${SENTENCES}/s2`, { ...orphan });
+
+    const orphans = findOrphanSentences([{ id: 'b1' } as Book], [kept, orphan]);
+    expect(orphans.map((s) => s.id)).toEqual(['s2']);
+
+    await deleteOrphanSentencesDoc(UID, orphans);
+    expect(store.has(`${SENTENCES}/s1`)).toBe(true);
+    expect(store.has(`${SENTENCES}/s2`)).toBe(false);
+    expect(book('b1').galpiCount).toBe(1);
   });
 });

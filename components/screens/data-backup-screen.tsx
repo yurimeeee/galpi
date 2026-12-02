@@ -1,10 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../../lib/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CloudDownload, CloudUpload, FileText, FileUp, Info } from '../../lib/icons';
+import { CloudDownload, CloudUpload, FileText, FileUp, Info, Trash2 } from '../../lib/icons';
 import { ScreenHeader } from '../galpi/screen-header';
-import { buildBackupPayload, importBackupData, parseBackupPayload } from '../../lib/data-service';
+import {
+  buildBackupPayload,
+  deleteOrphanSentencesDoc,
+  findOrphanSentences,
+  importBackupData,
+  parseBackupPayload,
+} from '../../lib/data-service';
 import { BackupFileUnavailableError, exportBackupFile, exportMarkdownFile, pickBackupFileText } from '../../lib/backup-file';
 import { buildMarkdownExport } from '../../lib/markdown-export';
 import { todayLabel } from '../../lib/date-utils';
@@ -27,7 +33,31 @@ export function DataBackupScreen({
   const [importText, setImportText] = useState('');
   const [importing, setImporting] = useState(false);
   const [pickingFile, setPickingFile] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const colors = useThemeColors();
+  const orphans = useMemo(() => findOrphanSentences(books, sentences), [books, sentences]);
+
+  function handleCleanOrphans() {
+    const uid = auth.currentUser?.uid;
+    if (!uid || cleaning || orphans.length === 0) return;
+    showAlert('연결이 끊긴 갈피 정리', `책이 삭제되어 어디에도 보이지 않는 갈피 ${orphans.length}개를 지울까요? 되돌릴 수 없어요.`, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '지우기',
+        style: 'destructive',
+        onPress: async () => {
+          setCleaning(true);
+          try {
+            await deleteOrphanSentencesDoc(uid, orphans);
+          } catch {
+            showAlert('정리 실패', '잠시 후 다시 시도해주세요.');
+          } finally {
+            setCleaning(false);
+          }
+        },
+      },
+    ]);
+  }
 
   async function handleExport() {
     if (exporting) return;
@@ -146,6 +176,30 @@ export function DataBackupScreen({
             </Text>
           </Pressable>
         </View>
+
+        {orphans.length > 0 ? (
+          <View className="mt-4 gap-3 rounded-xl border border-border bg-card p-4">
+            <View className="flex-row items-start gap-2">
+              <View className="mt-0.5">
+                <Info size={14} color={colors.mutedForeground} />
+              </View>
+              <Text className="flex-1 text-xs leading-relaxed text-muted-foreground">
+                책이 삭제되어 서재 어디에도 보이지 않는 갈피가 {orphans.length}개 남아 있어요.
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleCleanOrphans}
+              disabled={cleaning}
+              accessibilityLabel={`연결이 끊긴 갈피 ${orphans.length}개 정리하기`}
+              className={`web:cursor-pointer w-full flex-row items-center justify-center gap-2 rounded-xl border border-border bg-background py-3 ${
+                cleaning ? 'opacity-50' : ''
+              }`}
+            >
+              {cleaning ? <ActivityIndicator color={colors.foreground} /> : <Trash2 size={14} color={colors.foreground} />}
+              <Text className="text-sm font-bold text-foreground">정리하기</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {/* 읽기용 내보내기(.md) */}
         <View className="mt-4 gap-3 rounded-xl border border-border bg-card p-4">

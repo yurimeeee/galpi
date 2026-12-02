@@ -354,6 +354,24 @@ export async function deleteSentenceDoc(uid: string, sentence: Sentence): Promis
   await batch.commit();
 }
 
+/** 갈피 whose bookId doesn't resolve to any book in the library — e.g. left behind by early builds that deleted books without their sentences. */
+export function findOrphanSentences(books: Book[], sentences: Sentence[]): Sentence[] {
+  const bookIds = new Set(books.map((b) => b.id));
+  return sentences.filter((s) => !bookIds.has(s.bookId));
+}
+
+/**
+ * Deletes orphaned 갈피. Unlike deleteSentenceDoc there's no parent book to
+ * decrement galpiCount on — updating a missing doc would fail the batch.
+ */
+export async function deleteOrphanSentencesDoc(uid: string, orphans: Sentence[]): Promise<void> {
+  for (let i = 0; i < orphans.length; i += 450) {
+    const batch = writeBatch(db);
+    orphans.slice(i, i + 450).forEach((s) => batch.delete(doc(sentencesCol(uid), s.id)));
+    await batch.commit();
+  }
+}
+
 /**
  * Re-creates a deleted 갈피 at its original id and restores the parent book's
  * galpiCount — the inverse of deleteSentenceDoc, powering the "실행취소"
