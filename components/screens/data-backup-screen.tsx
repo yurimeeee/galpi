@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../../lib/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CloudDownload, CloudUpload, FileUp, Info } from '../../lib/icons';
+import { CloudDownload, CloudUpload, FileText, FileUp, Info } from '../../lib/icons';
 import { ScreenHeader } from '../galpi/screen-header';
 import { buildBackupPayload, importBackupData, parseBackupPayload } from '../../lib/data-service';
-import { BackupFileUnavailableError, exportBackupFile, pickBackupFileText } from '../../lib/backup-file';
+import { BackupFileUnavailableError, exportBackupFile, exportMarkdownFile, pickBackupFileText } from '../../lib/backup-file';
+import { buildMarkdownExport } from '../../lib/markdown-export';
+import { todayLabel } from '../../lib/date-utils';
 import { auth } from '../../lib/firebase';
 import { type Book } from '../../lib/data/books';
 import { type Sentence } from '../../lib/data/sentences';
@@ -21,6 +23,7 @@ export function DataBackupScreen({
   onBack: () => void;
 }) {
   const [exporting, setExporting] = useState(false);
+  const [exportingMarkdown, setExportingMarkdown] = useState(false);
   const [importText, setImportText] = useState('');
   const [importing, setImporting] = useState(false);
   const [pickingFile, setPickingFile] = useState(false);
@@ -40,6 +43,23 @@ export function DataBackupScreen({
       );
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function handleExportMarkdown() {
+    if (exportingMarkdown) return;
+    setExportingMarkdown(true);
+    try {
+      const markdown = buildMarkdownExport(books, sentences, todayLabel());
+      const today = new Date().toISOString().slice(0, 10);
+      await exportMarkdownFile(markdown, `galpi-${today}.md`);
+    } catch (err) {
+      showAlert(
+        '내보내기 실패',
+        err instanceof BackupFileUnavailableError ? err.message : '파일을 만드는 중 문제가 발생했어요.',
+      );
+    } finally {
+      setExportingMarkdown(false);
     }
   }
 
@@ -123,6 +143,39 @@ export function DataBackupScreen({
             )}
             <Text className="text-sm font-bold text-primary-foreground">
               {books.length === 0 ? '백업할 데이터가 없어요' : '백업 파일 저장하기'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* 읽기용 내보내기(.md) */}
+        <View className="mt-4 gap-3 rounded-xl border border-border bg-card p-4">
+          <View className="flex-row items-center gap-2">
+            <View className="h-9 w-9 items-center justify-center rounded-xl bg-secondary">
+              <FileText size={18} color={colors.foreground} strokeWidth={1.8} />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-sm font-bold text-foreground">읽기용으로 내보내기</Text>
+              <Text className="text-xs text-muted-foreground">마크다운(.md) 문서</Text>
+            </View>
+          </View>
+          <Text className="text-xs leading-relaxed text-muted-foreground">
+            갈피를 책별로 묶어 문서 한 편으로 저장해요. 노션, 옵시디언, 메모 앱에 그대로 붙여넣어 읽을 수 있어요.
+            복구용 파일은 아니에요.
+          </Text>
+          <Pressable
+            onPress={handleExportMarkdown}
+            disabled={exportingMarkdown || sentences.length === 0}
+            className={`web:cursor-pointer mt-1 w-full flex-row items-center justify-center gap-2 rounded-xl border border-border bg-background py-3.5 ${
+              exportingMarkdown || sentences.length === 0 ? 'opacity-50' : ''
+            }`}
+          >
+            {exportingMarkdown ? (
+              <ActivityIndicator color={colors.foreground} />
+            ) : (
+              <FileText size={15} color={colors.foreground} />
+            )}
+            <Text className="text-sm font-bold text-foreground">
+              {sentences.length === 0 ? '내보낼 갈피가 없어요' : '문서로 내보내기'}
             </Text>
           </Pressable>
         </View>

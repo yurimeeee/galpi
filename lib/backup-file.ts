@@ -5,16 +5,22 @@ import * as DocumentPicker from 'expo-document-picker';
 
 export class BackupFileUnavailableError extends Error {}
 
+/** `UTI` tells the iOS share sheet the file type so 파일 앱 and Notes treat it right. */
+type ExportFormat = { mimeType: string; UTI: string; dialogTitle: string };
+
+const JSON_FORMAT: ExportFormat = { mimeType: 'application/json', UTI: 'public.json', dialogTitle: '갈피 백업 파일 저장' };
+const MARKDOWN_FORMAT: ExportFormat = { mimeType: 'text/markdown', UTI: 'net.daringfireball.markdown', dialogTitle: '갈피 내보내기' };
+
 /**
- * Writes `json` to a real `.json` file and hands it off to the platform —
- * the native share sheet (whose "파일에 저장" target only works against an
- * actual file, unlike `Share.share({ message })`'s plain text) or an
- * immediate browser download on web, mirroring `saveImageToDevice`'s web
- * branch in lib/share-image.ts.
+ * Writes `text` to a real file and hands it off to the platform — the native
+ * share sheet (whose "파일에 저장" target only works against an actual file,
+ * unlike `Share.share({ message })`'s plain text) or an immediate browser
+ * download on web, mirroring `saveImageToDevice`'s web branch in
+ * lib/share-image.ts.
  */
-export async function exportBackupFile(json: string, filename: string): Promise<void> {
+async function exportTextFile(text: string, filename: string, { mimeType, UTI, dialogTitle }: ExportFormat): Promise<void> {
   if (Platform.OS === 'web') {
-    const blob = new Blob([json], { type: 'application/json' });
+    const blob = new Blob([text], { type: `${mimeType};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -31,8 +37,16 @@ export async function exportBackupFile(json: string, filename: string): Promise<
   const file = new File(Paths.cache, filename);
   if (file.exists) file.delete();
   file.create();
-  file.write(json);
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: '갈피 백업 파일 저장' });
+  file.write(text);
+  await Sharing.shareAsync(file.uri, { mimeType, UTI, dialogTitle });
+}
+
+export function exportBackupFile(json: string, filename: string): Promise<void> {
+  return exportTextFile(json, filename, JSON_FORMAT);
+}
+
+export function exportMarkdownFile(markdown: string, filename: string): Promise<void> {
+  return exportTextFile(markdown, filename, MARKDOWN_FORMAT);
 }
 
 /**
